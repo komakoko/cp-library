@@ -1,8 +1,10 @@
 #ifndef INVERSION_COUNT_HPP
 #define INVERSION_COUNT_HPP
 
+#include "../components/radix_sort.hpp"
 #include <algorithm>
 #include <cassert>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -79,6 +81,33 @@ std::int64_t inversion_count(const Range &a, Compare compare = {}) {
 		current.swap(buffer);
 	}
 	return result;
+}
+
+template<class A, class B>
+	requires std::ranges::random_access_range<const A> && std::ranges::sized_range<const A> &&
+		std::ranges::random_access_range<const B> && std::ranges::sized_range<const B> &&
+		std::same_as<std::ranges::range_value_t<const A>, std::ranges::range_value_t<const B>> &&
+		std::integral<std::ranges::range_value_t<const A>> && (sizeof(std::ranges::range_value_t<const A>) <= 8)
+std::int64_t adjacent_swap_count(const A &a, const B &b) {
+	if (std::ranges::size(a) != std::ranges::size(b)) return -1;
+	assert(std::ranges::size(a) <= std::size_t(std::numeric_limits<int>::max()));
+	if (std::ranges::equal(a, b)) return 0;
+	using T = std::ranges::range_value_t<const A>;
+	using U = std::make_unsigned_t<std::conditional_t<std::is_same_v<T, bool>, unsigned char, T>>;
+	const int n = static_cast<int>(std::ranges::size(a));
+	auto sorted_positions = [](auto first, int n) {
+		std::vector<std::pair<U, int>> positions(n);
+		for (int i = 0; i < n; ++i) positions[i] = {U(first[i]), i};
+		stable_radix_sort<11>(positions, [](const auto &p) { return p.first; });
+		return positions;
+	};
+	auto x = sorted_positions(std::ranges::begin(a), n), y = sorted_positions(std::ranges::begin(b), n);
+	std::vector<int> permutation(n);
+	for (int i = 0; i < n; ++i) {
+		if (x[i].first != y[i].first) return -1;
+		permutation[x[i].second] = y[i].second;
+	}
+	return inversion_count(permutation);
 }
 
 #endif
