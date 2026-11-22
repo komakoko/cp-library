@@ -166,9 +166,7 @@ inline Magnitude multiply(const Magnitude &a, const Magnitude &b) {
 	}
 	constexpr std::size_t limit = std::size_t(1) << 24;
 	if (a.size() > limit || b.size() > limit - a.size() + 1) throw std::length_error("BigInt multiplication length");
-	auto x = convolution_mod_detail::multiply<convolution_mod_detail::p, 11>(a, b);
-	auto y = convolution_mod_detail::multiply<convolution_mod_detail::q, 3>(a, b);
-	auto z = convolution_mod_detail::multiply<convolution_mod_detail::r, 31>(a, b);
+	auto [x, y, z] = convolution_mod_detail::multiply_three<convolution_mod_detail::FullBackend>(a, b);
 	Magnitude result(x.size());
 	__uint128_t carry = 0;
 	for (std::size_t i = 0; i < x.size(); ++i) {

@@ -3,6 +3,7 @@
 
 #include "convolution_mod.hpp"
 #include <concepts>
+#include <type_traits>
 
 namespace convolution_mod_detail {
 template<Word Mod> constexpr Word ntt_root() {
@@ -22,8 +23,8 @@ std::vector<std::uint32_t> convolution_ntt(const std::vector<T> &a, const std::v
 	static_assert(root != 0, "convolution_ntt requires an odd prime below 2^31");
 	if constexpr (root != 0) {
 		if (a.empty() || b.empty()) return {};
-		assert(a.size() + b.size() - 1 <= (std::size_t(1) << std::countr_zero(Mod - 1)));
-		return convolution_mod_detail::multiply<Mod, root>(a, b);
+		assert(a.size() + b.size() - 1 <= convolution_mod_detail::ntt_limit<Mod>);
+		return convolution_mod_detail::multiply_as<convolution_mod_detail::FullBackend, Mod, root>(a, b);
 	} else return {};
 }
 
