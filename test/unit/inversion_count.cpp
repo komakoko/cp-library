@@ -38,12 +38,12 @@ struct Large {
 };
 
 void check_adjacent_swaps() {
-	assert(adjacent_swap_count(std::vector<int>{}, std::array<int, 0>{}) == 0);
-	assert(adjacent_swap_count(std::vector<int>{}, std::array{1}) == -1);
-	assert(adjacent_swap_count(std::vector<bool>{false, true, false}, std::array{false, false, true}) == 1);
+	assert(inversion_count(std::vector<int>{}, std::array<int, 0>{}) == 0);
+	assert(inversion_count(std::vector<int>{}, std::array{1}) == -1);
+	assert(inversion_count(std::vector<bool>{false, true, false}, std::array{false, false, true}) == 1);
 	const std::int64_t a[]{INT64_MAX, INT64_MIN, 0, INT64_MIN};
 	const std::deque<std::int64_t> b{INT64_MIN, INT64_MIN, INT64_MAX, 0};
-	assert(adjacent_swap_count(a, b) == 3);
+	assert(inversion_count(a, b) == 3);
 
 	std::vector<std::vector<int>> words(1);
 	for (int n = 1; n <= 5; ++n) {
@@ -72,14 +72,14 @@ void check_adjacent_swaps() {
 			}
 			for (const auto &to : words) {
 				auto it = distance.find(to);
-				assert(adjacent_swap_count(from, to) == (it == distance.end() ? -1 : it->second));
+				assert(inversion_count(from, to) == (it == distance.end() ? -1 : it->second));
 			}
 		}
 	}
 	constexpr int n = 70000;
 	std::vector<int> descending(n);
 	std::iota(descending.rbegin(), descending.rend(), 0);
-	assert(adjacent_swap_count(std::views::iota(0, n), descending) == std::int64_t(n) * (n - 1) / 2);
+	assert(inversion_count(std::views::iota(0, n), descending) == std::int64_t(n) * (n - 1) / 2);
 }
 
 int main() {

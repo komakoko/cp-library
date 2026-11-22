@@ -14,7 +14,10 @@
 #include <vector>
 
 template<class Range, class Compare = std::less<>>
-	requires std::ranges::random_access_range<const Range> && std::ranges::sized_range<const Range>
+	requires std::ranges::random_access_range<const Range> && std::ranges::sized_range<const Range> &&
+		requires(Compare &compare, std::ranges::iterator_t<const Range> first) {
+			bool(compare(first[0], first[0]));
+		}
 std::int64_t inversion_count(const Range &a, Compare compare = {}) {
 	assert(std::ranges::size(a) <= std::size_t(std::numeric_limits<int>::max()));
 	const std::size_t n = std::ranges::size(a);
@@ -88,7 +91,7 @@ template<class A, class B>
 		std::ranges::random_access_range<const B> && std::ranges::sized_range<const B> &&
 		std::same_as<std::ranges::range_value_t<const A>, std::ranges::range_value_t<const B>> &&
 		std::integral<std::ranges::range_value_t<const A>> && (sizeof(std::ranges::range_value_t<const A>) <= 8)
-std::int64_t adjacent_swap_count(const A &a, const B &b) {
+std::int64_t inversion_count(const A &a, const B &b) {
 	if (std::ranges::size(a) != std::ranges::size(b)) return -1;
 	assert(std::ranges::size(a) <= std::size_t(std::numeric_limits<int>::max()));
 	if (std::ranges::equal(a, b)) return 0;
