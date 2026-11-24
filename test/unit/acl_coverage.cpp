@@ -6,11 +6,13 @@
 #include "string/z_algorithm.hpp"
 #include "math/modular_arithmetic.hpp"
 #include <algorithm>
+#include <limits>
 #include <numeric>
 #include <random>
 #include <sstream>
 
 static_assert(StaticModint<17>(-2).pow(3).val() == 9);
+static_assert(StaticModint<12>(5).pow(-3).val() == 5);
 static_assert(inv_mod(3, 8) == 3);
 static_assert(inv_mod(3, 8) == 3 && floor_sum(3, 5, -2, 1) == -2);
 static_assert(StaticModint<1000000007>(-1).val() == 1000000006);
@@ -28,9 +30,18 @@ template <class M> void check(unsigned m) {
 		assert((x * y).val() == u * v % m);
 		assert((2 + x).val() == (u + 2) % m);
 		assert(x.pow(19).val() == pow_mod(a, 19, m));
+		if (std::gcd(u, std::uint64_t(m)) == 1) assert(x.pow(-19) * x.pow(19) == M(1));
 		if (std::gcd(v, std::uint64_t(m)) == 1) assert((x / y * y) == x);
 		auto z = x; assert(z++.val() == u); assert(z.val() == (u + 1) % m); --z; assert(z == x);
 		std::stringstream stream; stream << x; M parsed; stream >> parsed; assert(parsed == x);
+	}
+	M x(2);
+	if (std::gcd(m, 2u) == 1) {
+		assert(x.pow(std::numeric_limits<std::int64_t>::min()) * x.pow(std::numeric_limits<std::int64_t>::max()) * x == M(1));
+	} else {
+		bool caught = false;
+		try { (void)x.pow(-1); } catch (const std::domain_error &) { caught = true; }
+		assert(caught);
 	}
 }
 
