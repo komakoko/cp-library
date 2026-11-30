@@ -508,6 +508,7 @@
 | `components/offline_time_segments.hpp` | オフラインの時間区間処理 | [使い方](docs/offline_time_segments.md) |
 | `components/d_ary_heap.hpp` | D-ary Heap | [使い方](docs/d_ary_heap.md) |
 | `components/ordered_sum_tree.hpp` | 個数と座標和を持つ平衡二分探索木 | [使い方](docs/ordered_sum_tree.md) |
+| `components/interval_tree.hpp` | 区間集合・区間マップの共通木 | [使い方](docs/interval_tree.md) |
 | `components/RadixHeap.hpp` | Radix Heap | [使い方](docs/radix_heap.md) |
 | `components/dynamic_quad_wavelet.hpp` | Dynamic Quad Wavelet Matrix | [使い方](docs/dynamic_quad_wavelet.md) |
 | `components/kinetic_tournament_monoid.hpp` | Kinetic Tournament Core | [使い方](docs/kinetic_tournament_monoid.md) |

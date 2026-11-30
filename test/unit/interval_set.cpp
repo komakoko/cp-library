@@ -141,5 +141,14 @@ int main() {
 	copy.clear(); copy.assign({});
 	assert(copy.empty() && copy.size() == 0);
 	copy.insert(0); assert(copy.mex() == 1);
+	std::vector<std::pair<int, int>> pieces;
+	constexpr int n = 4096;
+	for (int i = 0; i < n; ++i) pieces.emplace_back(2 * i, 2 * i + 1);
+	IntervalSet<int> fragmented(std::move(pieces));
+	auto first = fragmented.begin(), last = std::prev(fragmented.end());
+	assert(fragmented.count(1, 2 * n - 3) == n - 2);
+	assert(fragmented.erase(1, 2 * n - 3) == n - 2);
+	assert(first == fragmented.begin() && last == std::next(first));
+	assert(fragmented.count(0, 2 * n) == 2 && !fragmented.contains(0, 2 * n));
 	randomized();
 }
