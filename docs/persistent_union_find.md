@@ -40,7 +40,7 @@ int main() {
 | `size(root,x)` | `x` の成分の頂点数 | $$O(\log^2 n)$$ |
 | `count(root)` / `component_count(root)` | 指定したバージョンの連結成分数を `int` で返す同じ操作 | 時間・追加空間とも $$O(1)$$ |
 | `size()` / `vertex_count()` | 全頂点数を `int` で返す同じ操作 | 時間・追加空間とも $$O(1)$$ |
-| `groups(root)` | 各成分の頂点リスト | $$O(n\log^2 n)$$ |
+| `groups(root)` | 各成分の頂点を昇順に並べた `vector<vector<int>>`。成分は代表頂点の昇順、頂点数 0 なら空 | $$O(n)$$ |
 
 `0 <= n <= INT_MAX`、頂点は `0 <= x < n` とします。`root_type` は親配列のルートと成分数をまとめた値です。自分で中身を書き換えず、そのまま保存してください。
 
