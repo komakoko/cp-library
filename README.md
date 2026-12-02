@@ -669,6 +669,7 @@
 | `components/link_cut_tree_core.hpp` | Link Cut Tree の共通処理 | [使い方](docs/link_cut_tree_core.md) |
 | `components/static_top_tree_structure.hpp` | Static Top Tree の構造 | [使い方](docs/static_top_tree_structure.md) |
 | `components/tree_hash_core.hpp` | 木ハッシュの共通部品 | [使い方](docs/tree_hash_core.md) |
+| `components/incremental_tree_union.hpp` | 成長する木の辺の縮約 | [使い方](docs/incremental_tree_union.md) |
 | `components/am_tree.hpp` | 辺追加に対応する最小全域森の内部処理 | [使い方](docs/am_tree.md) |
 
 ### components/util

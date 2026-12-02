@@ -138,4 +138,15 @@ int main() {
 		}
 	}
 
+	{
+		constexpr int n = 100000;
+		GeneralMatching g(n + 2);
+		for (int v = 1; v + 1 < n; v += 2) g.add_edge(v, v + 1);
+		for (int v = 0; v + 1 < n; v += 2) g.add_edge(v, v + 1);
+		for (int v = 0; v + 2 < n; v += 3) g.add_edge(v, v + 2);
+		g.add_edge(n - 1, n - 3);
+		assert(g.build() == n / 2 && g.mate[n] == -1);
+		g.add_edge(n, n + 1);
+		assert(g.build() == n / 2 + 1);
+	}
 }
