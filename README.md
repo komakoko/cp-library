@@ -240,6 +240,8 @@
 | `graph/topological_sort.hpp` | トポロジカルソート・辞書順最小・閉路判定 | [使い方](docs/topological_sort.md) |
 | `graph/functional_graph.hpp` | 閉路と木への分解・移動・到達距離 | [使い方](docs/functional_graph.md) |
 | `graph/eulerian_trail.hpp` | 有向・無向 Euler 路（頂点列・辺 ID 列） | [使い方](docs/eulerian_trail.md) |
+| `graph/undirected_chinese_postman.hpp` | 無向グラフの中国人郵便配達問題 | [使い方](docs/undirected_chinese_postman.md) |
+| `graph/directed_chinese_postman.hpp` | 有向グラフの中国人郵便配達問題 | [使い方](docs/directed_chinese_postman.md) |
 | `graph/enumerate_triangles.hpp` | 無向単純グラフの三角形列挙 | [使い方](docs/enumerate_triangles.md) |
 | `graph/two_sat.hpp` | 2-SAT | [使い方](docs/two_sat.md) |
 
@@ -585,6 +587,7 @@
 | `components/flow_graph.hpp` | フローの残余グラフ | [使い方](docs/flow_graph.md) |
 | `components/flow_bounds.hpp` | 符号付き流量と上下限の差の変換 | [使い方](docs/flow_bounds.md) |
 | `components/undirected_csr.hpp` | 無向グラフの CSR | [使い方](docs/undirected_csr.md) |
+| `components/chinese_postman.hpp` | 中国人郵便配達問題の辺の管理・巡回路の復元 | [使い方](docs/chinese_postman_component.md) |
 | `components/push_relabel.hpp` | Push-Relabel の内部演算 | [使い方](docs/push_relabel.md) |
 | `components/min_cost_circulation.hpp` | 最小費用流の容量スケーリング | [使い方](docs/min_cost_circulation.md) |
 | `components/min_cost_simplex.hpp` | 最小費用流の Network Simplex | [使い方](docs/min_cost_simplex.md) |
