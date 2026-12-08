@@ -88,6 +88,15 @@ void test_jonker_volgenant() {
 	const auto max = std::numeric_limits<std::uint64_t>::max();
 	std::vector<std::vector<std::uint64_t>> wide{ {max, max - 3, max - 11}, {max - 4, max - 13, max}, {max - 2, max - 6, max - 3} };
 	check(JonkerVolgenant(wide), wide, 3, brute<__int128_t>(wide, 3, false));
+	const auto limit = std::uint64_t(std::numeric_limits<std::int64_t>::max() / 5);
+	for (auto high : {limit, limit + 1}) {
+		std::vector<std::vector<std::uint64_t>> mixed(6, std::vector<std::uint64_t>(6));
+		for (int trial = 0; trial < 120; ++trial) {
+			for (auto &row : mixed) for (auto &w : row) w = rng() % 2 ? high - rng() : rng();
+			mixed[0][0] = high;
+			check(JonkerVolgenant(mixed), mixed, 6, brute<__int128_t>(mixed, 6, false));
+		}
+	}
 	std::array<std::array<int, 3>, 3> fixed{{{{4, 1, 3}}, {{2, 0, 5}}, {{3, 2, 2}}}};
 	JonkerVolgenant result(fixed);
 	assert(result.cost == 5 && (result.row_to_col == std::vector<int>{1, 0, 2}));

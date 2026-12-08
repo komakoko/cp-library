@@ -2,13 +2,13 @@
 #define JONKER_VOLGENANT_HPP
 
 #include "../components/dense_assignment.hpp"
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <limits>
 #include <type_traits>
-#include <utility>
 #include <vector>
 
 template<class Cost = __int128_t>
@@ -41,42 +41,37 @@ struct JonkerVolgenant {
 
   private:
 	template<class Work, class Value>
-	void augmenting_row_reduction(int n, const Value &value, std::vector<Work> &price) {
-		std::vector<int> free_rows, deferred;
-		for (int i = 0; i < n; ++i) if (row_to_col[i] == -1) free_rows.push_back(i);
-		deferred.reserve(free_rows.size());
-		for (int pass = 0; pass < 2 && !free_rows.empty(); ++pass) {
-			for (int row : free_rows) {
-				for (int attempt = 0; ; ++attempt) {
-					int first = 0, second = 1;
-					Work best = value(row, first) - price[first];
-					Work next = value(row, second) - price[second];
-					if (next < best) std::swap(first, second), std::swap(best, next);
-					for (int j = 2; j < n; ++j) {
-						Work reduced = value(row, j) - price[j];
-						if (reduced < best) {
-							second = first, next = best;
-							first = j, best = reduced;
-						} else if (reduced < next) second = j, next = reduced;
+	int augmenting_row_reduction(int n, int remaining, const Value &value, std::vector<Work> &price) {
+		for (int pass = 0; pass < 2 && remaining; ++pass)
+			for (int row = 0; row < n; ++row) if (row_to_col[row] == -1) {
+				int first = 0;
+				Work best = value(row, 0) - price[0], next = std::numeric_limits<Work>::max();
+				for (int j = 1; j < n; ++j) {
+					Work reduced = value(row, j) - price[j];
+					if (reduced < best) {
+						next = best;
+						first = j, best = reduced;
+					} else {
+						next = std::min(next, reduced);
+						if (reduced == best && col_to_row[first] != -1 && col_to_row[j] == -1) first = j;
 					}
-					const bool lowers = best < next;
-					if (lowers) price[first] -= next - best;
-					else if (col_to_row[first] != -1) first = second;
-					int displaced = col_to_row[first];
-					row_to_col[row] = first;
-					col_to_row[first] = row;
-					if (displaced == -1) break;
-					row_to_col[displaced] = -1;
-					if (!lowers || attempt == n - 1) {
-						deferred.push_back(displaced);
-						break;
-					}
-					row = displaced;
 				}
+				if (best < next) price[first] -= next - best;
+				int displaced = col_to_row[first];
+				if (displaced != -1) row_to_col[displaced] = -1;
+				else --remaining;
+				row_to_col[row] = first;
+				col_to_row[first] = row;
 			}
-			free_rows.swap(deferred);
-			deferred.clear();
-		}
+		return remaining;
+	}
+	template<class Work, class T>
+	void assign(int n, const std::vector<const T *> &a) {
+		auto value = [&](int i, int j) { return Work(a[i][j]); };
+		std::vector<Work> price(n);
+		int matched = dense_assignment_detail::column_reduction<false, true>(n, a, value, price, row_to_col, col_to_row);
+		if (augmenting_row_reduction(n, n - matched, value, price))
+			dense_assignment_detail::augment(n, n, value, price, row_to_col, col_to_row);
 	}
 	template<class T>
 	void solve(int n, const std::vector<const T *> &a) {
@@ -86,11 +81,15 @@ struct JonkerVolgenant {
 		if (!n) return;
 		using Work = std::conditional_t<(sizeof(T) <= 4), std::int64_t, __int128_t>;
 		if (!dense_assignment_detail::monge_assignment<Work>(n, a, false, row_to_col, col_to_row)) {
-			auto value = [&](int i, int j) { return Work(a[i][j]); };
-			std::vector<Work> price(n);
-			dense_assignment_detail::column_reduction<false>(n, a, value, price, row_to_col, col_to_row);
-			augmenting_row_reduction(n, value, price);
-			dense_assignment_detail::augment(n, n, value, price, row_to_col, col_to_row);
+			if constexpr (sizeof(T) <= 4) assign<std::int64_t>(n, a);
+			else {
+				constexpr auto weight_limit = std::numeric_limits<std::int64_t>::max() / 5;
+				bool narrow = std::all_of(a.begin(), a.end(), [&](const T *row) {
+					return std::all_of(row, row + n, [](T w) { return std::uint64_t(w) <= weight_limit; });
+				});
+				if (narrow) assign<std::int64_t>(n, a);
+				else assign<__int128_t>(n, a);
+			}
 		}
 		__int128_t total = 0;
 		for (int i = 0; i < n; ++i) total += __int128_t(a[i][row_to_col[i]]);

@@ -36,4 +36,4 @@ int main() {
 
 Monge 行列と逆 Monge 行列では、構築は $$O(n^2)$$ 時間です。空の行列は $$O(1)$$ 時間・空間です。保持空間は $$O(n)$$ で、共有する前計算はありません。
 
-参考文献は Jonker and Volgenant, *A shortest augmenting path algorithm for dense and sparse linear assignment problems* です。[論文](https://doi.org/10.1007/BF02278710)
+参考文献は Jonker and Volgenant, *A shortest augmenting path algorithm for dense and sparse linear assignment problems* です。列・行の削減と最短増加路の実装は po167_library も参考にしています。[論文](https://doi.org/10.1007/BF02278710) · [po167_library](https://github.com/potato167/po167_library/blob/b16641a37c84a6b538aff79ceeedff869bf98a3a/graph/MinCostPerfectMatching.hpp)

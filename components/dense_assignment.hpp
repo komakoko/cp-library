@@ -31,8 +31,8 @@ bool monge_assignment(int n, const std::vector<const T *> &a, bool maximize,
 	return false;
 }
 
-template<bool Maximize, class Cost, class T, class Value>
-void column_reduction(int n, const std::vector<const T *> &a, const Value &value,
+template<bool Maximize, bool PreferDiagonal = false, class Cost, class T, class Value>
+int column_reduction(int n, const std::vector<const T *> &a, const Value &value,
 	std::vector<Cost> &price, std::vector<int> &row_to_col, std::vector<int> &col_to_row) {
 	std::vector<T> minimum(a[0], a[0] + n);
 	std::vector<int> owner(n), count(n);
@@ -44,17 +44,24 @@ void column_reduction(int n, const std::vector<const T *> &a, const Value &value
 			owner[j] = better ? i : owner[j];
 		}
 	for (int j = 0; j < n; ++j) price[j] = Maximize ? -Cost(minimum[j]) : Cost(minimum[j]);
+	int matched_count = 0;
 	for (int j = n - 1; j >= 0; --j) {
 		int i = owner[j];
-		if (!count[i]++) row_to_col[i] = j, col_to_row[j] = i;
+		if constexpr (PreferDiagonal) if (a[j][j] == minimum[j]) i = j;
+		if (!count[i]++) {
+			row_to_col[i] = j, col_to_row[j] = i;
+			++matched_count;
+		}
 	}
+	if (matched_count == n) return n;
 	for (int i = 0; i < n; ++i) if (count[i] == 1) {
 		Cost delta = std::numeric_limits<Cost>::max();
 		int matched = row_to_col[i];
-		for (int j = 0; j < n; ++j)
-			if (j != matched) delta = std::min(delta, Cost(value(i, j) - price[j]));
+		for (int j = 0; j < matched; ++j) delta = std::min(delta, Cost(value(i, j) - price[j]));
+		for (int j = matched + 1; j < n; ++j) delta = std::min(delta, Cost(value(i, j) - price[j]));
 		price[matched] -= delta;
 	}
+	return matched_count;
 }
 
 template<class Cost, class Value>
@@ -65,17 +72,21 @@ void augment(int n, int m, const Value &value, std::vector<Cost> &price,
 	std::iota(columns.begin(), columns.end(), 0);
 	for (int root = 0; root < n; ++root) if (row_to_col[root] == -1) {
 		for (int j = 0; j < m; ++j) dist[j] = value(root, j) - price[j], pred[j] = root;
-		int scanned = 0, queued = 0, target = -1;
+		int scanned = 0, queued = 0, level_begin = 0, target = -1;
 		Cost level = 0;
 		while (target == -1) {
 			if (scanned == queued) {
+				level_begin = scanned;
 				level = dist[columns[scanned]];
 				for (int k = scanned; k < m; ++k) {
 					int j = columns[k];
 					if (dist[j] > level) continue;
-					if (dist[j] < level) level = dist[j], queued = scanned, target = -1;
+					if (dist[j] < level) level = dist[j], queued = scanned;
 					std::swap(columns[k], columns[queued++]);
-					if (col_to_row[j] == -1) target = j;
+				}
+				for (int k = scanned; k < queued; ++k) if (col_to_row[columns[k]] == -1) {
+					target = columns[k];
+					break;
 				}
 				if (target != -1) break;
 			}
@@ -93,7 +104,7 @@ void augment(int n, int m, const Value &value, std::vector<Cost> &price,
 				}
 			}
 		}
-		for (int k = 0; k < scanned; ++k) {
+		for (int k = 0; k < level_begin; ++k) {
 			int j = columns[k];
 			price[j] += dist[j] - level;
 		}
