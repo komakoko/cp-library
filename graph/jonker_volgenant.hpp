@@ -71,7 +71,7 @@ struct JonkerVolgenant {
 		std::vector<Work> price(n);
 		int matched = dense_assignment_detail::column_reduction<false, true>(n, a, value, price, row_to_col, col_to_row);
 		if (augmenting_row_reduction(n, n - matched, value, price))
-			dense_assignment_detail::augment(n, n, value, price, row_to_col, col_to_row);
+			dense_assignment_detail::augment<true>(n, n, value, price, row_to_col, col_to_row);
 	}
 	template<class T>
 	void solve(int n, const std::vector<const T *> &a) {
