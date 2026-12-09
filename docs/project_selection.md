@@ -51,7 +51,7 @@ int main() {
 
 `Cost` は符号付き 64 bit 以下の標準整数型で、`cost_type` から参照できます。金額の引数、集約中の費用、`Result::cost` は全て `total_type`（`__int128_t`）です。64 bit 整数の最小値などを符号反転する場合は、`-ProjectSelection<>::total_type(value)` のように先に型を広げます。呼び出した費用は全て加算され、既存の費用を上書きしません。
 
-`Result::cost` は最小費用で、最大純利益は `-result.cost` です。`Result::selected` は長さ `n` の `std::vector<bool>` です。128 bit 整数の出力には [FastOutput](https://qandori.github.io/cp-library/components/fast_io.hpp.html) が使えます。
+`Result::cost` は最小費用で、最大純利益は `-result.cost` です。`Result::selected` は長さ `n` の `std::vector<bool>` で、`selected[v] == true` なら頂点 `v` を選んだことを表します。128 bit 整数の出力には [FastOutput](https://qandori.github.io/cp-library/components/fast_io.hpp.html) が使えます。
 
 `solve()` は問題を変更しません。繰り返し呼べ、求解後に費用や制約を追加した場合は、次の `solve()` で再構築して解きます。コピーした問題は独立に変更できます。最適解が複数ある場合はそのうち 1 つを返します。頂点数 0 で何も追加しなければ、費用 0 と空の選択列を返します。
 

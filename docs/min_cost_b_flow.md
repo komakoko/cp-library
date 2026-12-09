@@ -108,8 +108,8 @@ int main() {
 | `min_flow(s,t,L = 0,R = Capの最大値)` | `[L,R]` 内の最小追加流量を選び、その中で費用を最小にした解を `optional<Result>` で返す | $$O((N+M)^2\log N\log U)$$ | $$O(N+M)$$ |
 | `max_flow(s,t,L = 0,R = Capの最大値)` | `[L,R]` 内の最大追加流量を選び、その中で費用を最小にした解を `optional<Result>` で返す | $$O((N+M)^2\log N\log U)$$ | $$O(N+M)$$ |
 | `flow_range(s,t,L = 0,R = Capの最大値)` | `[L,R]` 内の最小・最大追加流量を `optional<pair<Cap,Cap>>` で返す。費用は考慮しない | $$O((N+M)^2\log N\log U)$$ | $$O(N+M)$$ |
-| `Edge` | `int from,to`、`Cap cap,flow`、`Cost cost`、`Cap lower,upper` をこの順に持つ。`cap == upper` | —（型） | —（型） |
-| `Result` | `Total cost`、`vector<Cap> flow`、`vector<Cost> potential`、`Cap value` を持つ | —（型） | —（型） |
+| `Edge` | 追加した有向辺の設定と保存した流量 | —（型） | —（型） |
+| `Result` | `solve`・`min_flow`・`max_flow` の結果 | —（型） | —（型） |
 | `capacity_type` / `cost_type` / `total_type` | それぞれ `Cap`・`Cost`・`Total` の別名 | —（型） | —（型） |
 
 辺を追加した順に、0 始まりの辺番号が付きます。`edges()` はコピーを返し、`supplies()` は元の配列への参照を返します。`clear()` 後は以前の辺番号を使えません。
@@ -118,7 +118,24 @@ int main() {
 
 `flow` が一度も成功していないときと `reset_flow()` 後は、`get_edge(i).flow` は 0、`potentials()` は空です。この初期状態や辺の追加直後には、表示された流量が下限や頂点の条件を満たすとは限りません。成功した `flow` の直後には全ての条件を満たします。ポテンシャルの参照は、次の変更操作まで有効です。
 
-`Result` は独立計算の結果を自分の配列で持ち、以降の操作では変わりません。`flow` は長さ $$M$$、`potential` は長さ $$N$$ で、`flow[i]` は元の辺 `i` の向きに対する符号付き流量です。`solve()` の `value` は 0、始点・終点を指定した独立計算では設定した `b[v]` に追加する流量です。`flow_range` が `[a,b]` を返す場合、その間の全ての整数の追加流量が可能です。同じ費用の解が複数ある場合、どれを返すかは未規定です。既定の `Total = __int128_t` は [FastOutput](fast_io.md) で出力できます。
+| `Edge` のメンバー | 型 | 意味 |
+| --- | --- | --- |
+| `from` | `int` | 元の有向辺の始点 |
+| `to` | `int` | 元の有向辺の終点 |
+| `cap` | `Cap` | 流量の上限。`upper` と同じ値 |
+| `flow` | `Cap` | 保存した符号付き流量。正なら `from` から `to`、負なら逆向き |
+| `cost` | `Cost` | `from` から `to` へ 1 単位流す費用 |
+| `lower` | `Cap` | 符号付き流量の下限。下限を省略して追加した辺では 0 |
+| `upper` | `Cap` | 符号付き流量の上限 |
+
+| `Result` のメンバー | 型 | 意味 |
+| --- | --- | --- |
+| `cost` | `Total` | 解の総費用。全ての辺について符号付き流量と単位費用の積を足した値 |
+| `flow` | `vector<Cap>` | 長さ $$M$$。`flow[i]` は辺番号 `i` の向きに対する符号付き流量 |
+| `potential` | `vector<Cost>` | 長さ $$N$$。`potential[v]` はこの解の残余グラフにおける頂点 `v` のポテンシャル |
+| `value` | `Cap` | 設定した `b[v]` に対し、始点から終点へ追加する符号付き流量。`solve()` では 0 |
+
+`Result` は配列を所有するため、以降のグラフ操作では変わりません。`flow_range` が `[a,b]` を返す場合、その間の全ての整数の追加流量が可能です。同じ費用の解が複数ある場合、どれを返すかは未規定です。既定の `Total = __int128_t` は [FastOutput](fast_io.md) で出力できます。
 
 残余グラフでは、辺 `u -> v` に流量 `f` があると、元の向きには `upper - f` だけ追加でき、逆向きには `f - lower` だけ取り消せます。逆辺の費用は元の費用の符号を反転します。ポテンシャル `p[v]` は、残余容量が正の辺の `cost + p[u] - p[v]` を非負にする値です。元の辺で `f < upper` ならこの値が 0 以上、`lower < f` なら 0 以下となり、最小費用であることを確認できます。
 

@@ -32,7 +32,7 @@ for (int id : result.edges) {
 | `result.edges` | 採用した辺 ID の `vector<int>` | $$O(1)$$ |
 | `result.components` | 元のグラフの連結成分数。孤立点も数える | $$O(1)$$ |
 | `result.connected()` | 連結か。空グラフも `true` とする | $$O(1)$$ |
-| `get_edge(id)` | 辺を `Edge{from,to,cost}` として取得 | $$O(1)$$ |
+| `get_edge(id)` | 辺を `Edge` として取得。`from`・`to` は登録時の順序で並ぶ両端の頂点（`int`）、`cost` は辺の重み（`Cost`） | $$O(1)$$ |
 | `edges()` | 入力順の辺一覧を `const vector<Edge>&` で取得 | $$O(1)$$ |
 | `size()` / `edge_count()` | 頂点数／辺数 | $$O(1)$$ |
 | `reserve(m)` | 辺 `m` 本分の領域を予約 | $$O(m)$$ |

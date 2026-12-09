@@ -45,7 +45,7 @@ int main() {
 | `add_update(p)` | 位置 `p` の更新を登録し、0 始まりの更新 ID を `int` で返す |
 | `add_query(l,r)` | 半開区間 `[l,r)` の問い合わせを登録し、0 始まりの問い合わせ ID を `int` で返す |
 | `update_position(id)` | 更新 ID の位置を `int` で返す |
-| `query(id)` | `Query{l,r,time}` を値で返す。`time` はその問い合わせより前に登録した更新数 |
+| `query(id)` | `Query` を値で返す。`l` は区間の左端、`r` は含まない右端、`time` はその問い合わせより前に登録した更新数。いずれも `int` |
 | `order(block_size=0)` | 処理順の問い合わせ ID を `std::vector<int>` で返す |
 | `run(add,erase,apply,rollback,answer,block_size=0)` | コールバックを呼んで処理。返り値は `void` |
 | `run(add_left,add_right,erase_left,erase_right,apply,rollback,answer,block_size=0)` | 左端と右端の操作を分けて処理。返り値は `void` |

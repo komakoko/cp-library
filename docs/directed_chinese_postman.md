@@ -26,7 +26,7 @@ int main() {
 
 頂点番号は `[0,n)`、辺 ID は追加順の `[0,m)` です。自己ループ・多重辺・重み 0 の辺に対応し、それぞれの辺を ID で区別します。`weight_type` は `std::int64_t`、`cost_type` は `__int128_t` です。
 
-`Result` は `cost_type cost` と `vector<int> multiplicity` を持ちます。`multiplicity[id]` は元の辺 `id` の通過回数です。`Tour` は `cost_type cost`、`vector<int> vertices`、`vector<int> edges` を持ちます。`edges[i]` は `vertices[i]` から `vertices[i+1]` へ進む元の辺 ID です。同じ最小費用の巡回路が複数ある場合、どれを返すかは未規定です。どちらの求解操作もグラフを変更しません。
+`Result` と `Tour` の `cost`（`cost_type`）は、繰り返し通る分も含めた巡回路全体の最小費用です。`Result::multiplicity`（`vector<int>`）は元の辺 ID ごとの通過回数です。`Tour::vertices` と `Tour::edges`（ともに `vector<int>`）は通る順に並べた頂点番号と元の辺 ID です。`edges[i]` は `vertices[i]` から `vertices[i+1]` へ進む辺です。同じ最小費用の巡回路が複数ある場合、どれを返すかは未規定です。どちらの求解操作もグラフを変更しません。
 
 孤立点を除いた部分が強連結でなければ、両方の求解操作が `std::nullopt` を返します。`start = -1` では辺に接続する最小番号の頂点を始点に選びます。辺があるときに孤立点を指定した場合は `std::nullopt` です。辺が 0 本の場合は費用 0、空の通過回数・辺列を返します。このときの頂点列は指定した始点だけを含み、自動選択では頂点 0 だけを含みます。頂点も 0 個の場合は頂点列も空です。
 
