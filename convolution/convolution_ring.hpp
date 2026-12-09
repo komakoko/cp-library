@@ -16,17 +16,6 @@ std::vector<T> multiply(std::span<const T> a, std::span<const T> b) {
 			for (std::size_t j = 0; j < b.size(); ++j) result[i + j] += a[i] * b[j];
 		return result;
 	}
-	const auto block = std::min(a.size(), b.size());
-	const bool split_a = a.size() > b.size();
-	const auto longer = split_a ? a : b;
-	if (longer.size() / 2 >= block) {
-		for (std::size_t i = 0; i < longer.size(); i += block) {
-			auto part = longer.subspan(i, std::min(block, longer.size() - i));
-			auto product = split_a ? multiply(part, b) : multiply(a, part);
-			for (std::size_t j = 0; j < product.size(); ++j) result[i + j] += product[j];
-		}
-		return result;
-	}
 	std::size_t half = std::max(a.size(), b.size()) / 2;
 	auto al = a.first(std::min(a.size(), half)), ar = a.subspan(al.size());
 	auto bl = b.first(std::min(b.size(), half)), br = b.subspan(bl.size());
