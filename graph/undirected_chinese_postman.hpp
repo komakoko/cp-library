@@ -23,8 +23,8 @@ class UndirectedChinesePostman {
 		for (int v = 0; v < size(); ++v) if (!adj[v].empty() && !seen[v]) return false;
 		return true;
 	}
-	void shortest_paths(const UndirectedCSR &adj, int start, int target,
-		std::vector<Weight> &distance, std::vector<int> &parent) const {
+	template<class Stop, class Update>
+	void shortest_paths(const UndirectedCSR &adj, int start, std::vector<Weight> &distance, Stop stop, Update update) const {
 		distance.assign(size(), std::numeric_limits<Weight>::max());
 		distance[start] = 0;
 		RadixHeap<Weight> queue;
@@ -32,12 +32,12 @@ class UndirectedChinesePostman {
 		while (!queue.empty()) {
 			auto [d, u] = queue.pop_value();
 			if (d != distance[u]) continue;
-			if (u == target) return;
+			if (stop(u)) return;
 			for (auto [v, id] : adj[u]) if (u != v) {
 				Weight next = d + graph_.edges[id].weight;
 				if (next >= distance[v]) continue;
 				distance[v] = next;
-				parent[v] = id;
+				update(v, id);
 				queue.push({next, v});
 			}
 		}
@@ -71,13 +71,19 @@ class UndirectedChinesePostman {
 		GeneralWeightedMatching matching(int(odd.size()));
 		std::vector<Weight> distance;
 		std::vector<int> parent(size());
+		std::vector<unsigned char> target(size());
+		for (int v : odd) target[v] = 1;
 		for (int i = 0; i + 1 < matching.size(); ++i) {
-			shortest_paths(adj, odd[i], -1, distance, parent);
+			target[odd[i]] = 0;
+			int remaining = matching.size() - i - 1;
+			shortest_paths(adj, odd[i], distance, [&](int v) {
+				return target[v] && --remaining == 0;
+			}, [](int, int) {});
 			for (int j = i + 1; j < matching.size(); ++j) matching.add_edge(i, j, shift - distance[odd[j]]);
 		}
 		matching.build();
 		for (auto [i, j] : matching.edges()) {
-			shortest_paths(adj, odd[i], odd[j], distance, parent);
+			shortest_paths(adj, odd[i], distance, [&](int v) { return v == odd[j]; }, [&](int v, int id) { parent[v] = id; });
 			result.cost += distance[odd[j]];
 			for (int v = odd[j]; v != odd[i]; ) {
 				int id = parent[v];

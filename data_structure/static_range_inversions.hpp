@@ -2,6 +2,7 @@
 #define STATIC_RANGE_INVERSIONS_HPP
 
 #include "../sequence/inversion_count.hpp"
+#include "../components/incremental_prefix_count.hpp"
 #include "../components/radix_sort.hpp"
 #include "mo_order.hpp"
 #include <algorithm>
@@ -27,9 +28,16 @@ std::vector<std::int64_t> static_range_inversion_counts(const Range &values,
 	std::vector<std::int64_t> answer(q);
 	if (!q || n < 2) return answer;
 	auto first = std::ranges::begin(values);
-	if (q == 1) {
-		auto [l, r] = ranges[0];
-		answer[0] = inversion_count(std::ranges::subrange(first + l, first + r), compare);
+	std::int64_t total_length = 0;
+	for (auto [l, r] : ranges) {
+		total_length += r - l;
+		if (total_length > n) break;
+	}
+	if (total_length <= n) {
+		for (int i = 0; i < q; ++i) {
+			auto [l, r] = ranges[i];
+			answer[i] = inversion_count(std::ranges::subrange(first + l, first + r), compare);
+		}
 		return answer;
 	}
 	using T = std::ranges::range_value_t<const Range>;
@@ -74,26 +82,53 @@ std::vector<std::int64_t> static_range_inversion_counts(const Range &values,
 		if (r < right) add(left - 1, r, right, -1, false, i), right = r;
 		if (left < l) add(right - 1, left, l, -1, true, i), left = l;
 	}
-	int shift = 0;
-	while ((std::uint64_t(1) << (2 * shift + 2)) <= std::uint64_t(n)) ++shift;
-	const int block = 1 << shift;
-	std::vector<int> direct(n), lazy((std::size_t(n) + block - 1) >> shift);
 	std::vector<std::int64_t> prefix(std::size_t(n) + 1), delta(q);
-	for (int sweep = 0; sweep < n; ++sweep) {
-		const int key = rank[sweep], group = key >> shift;
-		prefix[sweep + 1] = prefix[sweep] + direct[key] + lazy[group];
-		for (int i = 0; i < group; ++i) ++lazy[i];
-		for (int i = group << shift; i <= key; ++i) ++direct[i];
-		for (std::size_t i = heads[sweep]; i != none; i = events[i].next) {
-			const auto &event = events[i];
-			std::int64_t sum = 0;
-			for (int p = event.left; p < event.right; ++p) {
-				int key = rank[p];
-				sum += int(event.kind == 2 || event.kind == -2) * (sweep - p + 1) - direct[key] - lazy[key >> shift];
+	auto sweep_events = [&](auto count, auto increment) {
+		for (int sweep = 0; sweep < n; ++sweep) {
+			const int key = rank[sweep];
+			prefix[sweep + 1] = prefix[sweep] + count(key);
+			increment(key);
+			for (std::size_t i = heads[sweep]; i != none; i = events[i].next) {
+				const auto &event = events[i];
+				std::int64_t sum = 0;
+				for (int p = event.left; p < event.right; ++p)
+					sum += int(event.kind == 2 || event.kind == -2) * (sweep - p + 1) - count(rank[p]);
+				delta[event.query] += event.kind > 0 ? sum : -sum;
 			}
-			delta[event.query] += event.kind > 0 ? sum : -sum;
 		}
-	}
+	};
+	auto process = [&]<bool ThreeLevels>() {
+		int shift = 0;
+		if constexpr (ThreeLevels) {
+			while ((std::uint64_t(1) << (3 * shift)) < std::uint64_t(n)) ++shift;
+		} else {
+			while ((std::uint64_t(1) << (2 * shift + 2)) <= std::uint64_t(n)) ++shift;
+		}
+		std::vector<int> direct(n), middle(((n - 1) >> shift) + 1);
+		std::vector<int> top(ThreeLevels ? ((n - 1) >> (2 * shift)) + 1 : 0);
+		auto count = [&](int key) {
+			int value = direct[key] + middle[key >> shift];
+			if constexpr (ThreeLevels) value += top[key >> (2 * shift)];
+			return value;
+		};
+		auto increment = [&](int key) {
+			const int group = key >> shift;
+			int middle_begin = 0;
+			if constexpr (ThreeLevels) {
+				const int outer = group >> shift;
+				for (int i = 0; i < outer; ++i) ++top[i];
+				middle_begin = outer << shift;
+			}
+			for (int i = middle_begin; i < group; ++i) ++middle[i];
+			for (int i = group << shift; i <= key; ++i) ++direct[i];
+		};
+		sweep_events(count, increment);
+	};
+	if (n <= (1 << 20) || std::int64_t(q) * 8 >= n) process.template operator()<false>();
+	else if (std::int64_t(q) * q <= n) {
+		IncrementalPrefixCount counts(n);
+		sweep_events([&](int key) { return counts.prefix(n - key); }, [&](int key) { counts.increment(n - 1 - key); });
+	} else process.template operator()<true>();
 	std::int64_t sum = 0;
 	for (int i : queries) {
 		sum += delta[i];

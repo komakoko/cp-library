@@ -54,7 +54,7 @@ int main() {
 | 操作 | 内容・返り値 | 計算量 |
 | --- | --- | --- |
 | `PointSetWaveletMatrix()` | 空で構築 | $$O(1)$$ |
-| `PointSetWaveletMatrix(a,candidates = {})` / `build(a,candidates = {})` | 初期配列と代入候補から構築／再構築 | $$O(m\log m)$$ |
+| `PointSetWaveletMatrix(a,candidates = {})` / `build(a,candidates = {})` | 初期配列と代入候補から構築／再構築 | `bool` を除く 64 bit 以下の整数なら $$O(m\log\sigma)$$、その他は $$O(m\log m)$$ |
 | `size()` / `empty()` | 配列の長さ／空判定 | $$O(1)$$ |
 | `access(i)` / `operator[](i)` | 現在の値 | $$O(1)$$ |
 | `contains(i,x)` | 位置 `i` に値 `x` を代入できるか | $$O(\log m)$$ |
@@ -79,4 +79,4 @@ int main() {
 
 和の境界探索 `min_count_*`・`max_count_*` には初期値と登録した候補全てが非負であることが必要です。前者は `target <= 0` なら 0、後者は `budget < 0` なら -1 を返します。その他のクエリは負の値も扱えます。
 
-構築は $$O(m\log m)$$ 時間、空間は $$O(m\log\sigma)$$ です。更新と区間の順位・和の探索は $$O(\log m\log\sigma)$$、値域を指定しない区間和と候補の確認は $$O(\log m)$$、サイズと要素取得は $$O(1)$$ です。値を 1 つ指定する `count`・`rank` では、重複を除いた `(位置,値)` が最大 $$n\sigma$$ 個なので、時間は $$O(\log n+\log\sigma)$$ です。要素自身が持つ文字列などの格納領域は別途必要です。
+構築は `bool` を除く 64 bit 以下の整数なら $$O(m\log\sigma)$$、その他は $$O(m\log m)$$ 時間、空間は $$O(m\log\sigma)$$ です。更新と区間の順位・和の探索は $$O(\log m\log\sigma)$$、値域を指定しない区間和と候補の確認は $$O(\log m)$$、サイズと要素取得は $$O(1)$$ です。値を 1 つ指定する `count`・`rank` では、重複を除いた `(位置,値)` が最大 $$n\sigma$$ 個なので、時間は $$O(\log n+\log\sigma)$$ です。要素自身が持つ文字列などの格納領域は別途必要です。

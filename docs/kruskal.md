@@ -23,11 +23,13 @@ for (int id : result.edges) {
 }
 ```
 
+頂点数を $$n$$、辺数を $$m$$ とし、$$\alpha$$ は Union Find に現れる逆 Ackermann 関数とします。
+
 | 操作・メンバー | 内容・返り値 | 計算量 |
 | --- | --- | --- |
 | `Kruskal<Cost,Sum>(n = 0)` | 頂点数を指定。既定値は `Cost=int64_t`、`Sum=Cost` | $$O(1)$$ |
 | `add_edge(u,v,cost)` | 無向辺を追加し、0 始まりの辺 ID を返す | 償却 $$O(1)$$ |
-| `solve()` | 最小全域森の `Result` を返す | $$O(n+m\log m)$$ |
+| `solve()` | 最小全域森の `Result` を返す | 64 bit 以下の整数重みは $$O(n+m\alpha(n))$$、その他は $$O(n+m\log m)$$ |
 | `result.cost` | 採用した辺の重みの総和（`Sum`） | $$O(1)$$ |
 | `result.edges` | 採用した辺 ID の `vector<int>` | $$O(1)$$ |
 | `result.components` | 元のグラフの連結成分数。孤立点も数える | $$O(1)$$ |
@@ -46,4 +48,4 @@ for (int id : result.edges) {
 
 整数の加算結果が `Sum` に収まらない場合は `std::overflow_error` を送出します。採用順の途中の総和も表現できる型を選んでください。浮動小数点の重みに NaN は使えず、総和には通常の丸め誤差があります。
 
-頂点数・辺数はそれぞれ `INT_MAX` 以下とします。頂点数を $$n$$、辺数を $$m$$ とすると、構築全体は $$O(n+m\log m)$$ 時間、入力・結果・作業領域を含めて $$O(n+m)$$ 空間です。
+頂点数・辺数はそれぞれ `INT_MAX` 以下とします。構築全体は 64 bit 以下の整数の `Cost` で $$O(n+m\alpha(n))$$、それ以外で $$O(n+m\log m)$$ 時間です。入力・結果・作業領域を含めて $$O(n+m)$$ 空間です。

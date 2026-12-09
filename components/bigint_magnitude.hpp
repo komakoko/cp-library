@@ -151,8 +151,15 @@ inline Magnitude multiply(const Magnitude &a, const Magnitude &b) {
 	if (b.size() == 1) return multiply_word(a, b[0]);
 	if (std::min(a.size(), b.size()) <= 128) {
 		std::vector<__uint128_t> coefficients(a.size() + b.size() - 1);
-		for (std::size_t i = 0; i < a.size(); ++i)
-			for (std::size_t j = 0; j < b.size(); ++j) coefficients[i + j] += std::uint64_t(a[i]) * b[j];
+		if (&a == &b) {
+			for (std::size_t i = 0; i < a.size(); ++i) {
+				coefficients[2 * i] += std::uint64_t(a[i]) * a[i];
+				for (std::size_t j = 0; j < i; ++j) coefficients[i + j] += (std::uint64_t(a[i]) * a[j]) * 2;
+			}
+		} else {
+			for (std::size_t i = 0; i < a.size(); ++i)
+				for (std::size_t j = 0; j < b.size(); ++j) coefficients[i + j] += std::uint64_t(a[i]) * b[j];
+		}
 		Magnitude result(coefficients.size());
 		__uint128_t carry = 0;
 		for (std::size_t i = 0; i < coefficients.size(); ++i) {

@@ -136,7 +136,15 @@ class MinCostFlow {
 		else assert(cost > std::numeric_limits<Cost>::min());
 		int id = graph_.add_edge(from, to, cap);
 		cost_.push_back(cost), cost_.push_back(-cost);
-		valid_ = false;
+		if (!zero_flow_) valid_ = false;
+		else if (valid_ && cap) {
+			if constexpr (fractional) valid_ = flow_detail::reduced_cost(Distance(cost), potential_[from], potential_[to]) >= 0;
+			else {
+				__int128_t next = __int128_t(cost) + potential_[from];
+				valid_ = next >= std::numeric_limits<Cost>::lowest() && next <= std::numeric_limits<Cost>::max()
+					&& next >= potential_[to] && next - potential_[to] <= std::numeric_limits<Cost>::max();
+			}
+		}
 		return id;
 	}
 	Edge get_edge(int i) const {
