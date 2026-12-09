@@ -1,0 +1,80 @@
+name: FPS judge flag benchmark
+on:
+  push:
+    branches: [bench/fps-59-judge-flags]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    container: gcc:15.2
+    outputs:
+      times: ${{ steps.measure.outputs.times }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare identical inputs and compiler options
+        id: measure
+        shell: bash
+        run: |
+          set -eu
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          cat > /tmp/main.cpp <<'CPP'
+          #include "fps/fps.hpp"
+          #include <chrono>
+          #include <cstdio>
+          #include <cstdlib>
+          #include <random>
+          int main(int argc, char** argv) {
+              if (argc != 2) return 1;
+              int test = std::atoi(argv[1]), n = 32768;
+              std::mt19937 gen(20261209);
+              fps a(n), g(test == 0 ? 1 : 2);
+              int first = test == 2 || test == 3 ? 8000 : 0;
+              for (int i = first; i < n; ++i) a[i] = gen() % 998244353;
+              for (auto& x : g) x = 1 + gen() % 998244352;
+              auto run = [&]() { return test < 2 ? a.div_series(g,n) : a.pow(test == 2 ? 3 : 4); };
+              auto warm = run();
+              unsigned long long hash = 0;
+              for (auto x : warm) hash = 31 * hash + x.val();
+              long long samples[11];
+              for (auto& ns : samples) {
+                  auto t = std::chrono::steady_clock::now();
+                  auto r = run();
+                  ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now()-t).count();
+                  if (r != warm) return 2;
+              }
+              std::sort(samples,samples+11);
+              std::printf("%lld %llu\n",samples[5],hash);
+          }
+          CPP
+          g++ --version
+          lscpu
+          for v in old new; do
+            rev=fbebfc9c7aedcaf24ac53b7018190a5c6773b0d5
+            if [[ $v == new ]]; then rev=f84e3745c46debab3a7abc7f65c2069cac03a92c; fi
+            mkdir -p /tmp/$v
+            git archive "$rev" fps components math | tar -x -C /tmp/$v
+            cp /tmp/main.cpp /tmp/$v
+            (cd /tmp/$v && g++ -O2 -std=c++23 -DEVAL -DONLINE_JUDGE -march=native -o y main.cpp -I /opt/ac-library)
+            (cd /tmp/$v && g++ -DATCODER -DNOMINMAX -DONLINE_JUDGE -DOR_PROTO_DLL= -DPROTOBUF_USE_DLLS -DUSE_BOP -DUSE_CBC -DUSE_CLP -DUSE_GLOP -DUSE_LP_PARSER -DUSE_MATH_OPT -DUSE_PDLP -DUSE_SCIP -I/opt/atcoder/include -I/opt/atcoder/include/torch/csrc/api/include -O2 -Wall -Wextra -fconstexpr-depth=1024 -fconstexpr-loop-limit=524288 -fconstexpr-ops-limit=2097152 -fmodules -ftrivial-auto-var-init=zero -march=native -pthread -std=gnu++23 -fopenmp -Wl,--as-needed main.cpp -o a)
+          done
+          times=""
+          for profile in y a; do
+            for test in {0..4}; do
+              read -r x h < <(/tmp/old/$profile $test)
+              read -r z j < <(/tmp/new/$profile $test)
+              [[ $h == $j ]]
+              times="$times $profile$test=$x/$z"
+            done
+          done
+          echo "times=$times" >> "$GITHUB_OUTPUT"
+          echo "$times"
+  report:
+    needs: benchmark
+    name: "ns old/new ${{ needs.benchmark.outputs.times }}"
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo Done
