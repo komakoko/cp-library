@@ -168,6 +168,19 @@ struct [[nodiscard, gnu::warn_unused]] FormalPowerSeries : std::vector<T>, priva
 		if (!deg) return {};
 		assert(!g.empty() && g[0] != T(0));
 		if (this->empty()) return F(deg);
+		if constexpr (std::is_same_v<T, mint>) {
+			if (g.size() <= 2) {
+				const T inverse = g[0].inv();
+				F r = pre(deg);
+				if (inverse != T(1)) r *= inverse;
+				r.resize(deg);
+				if (g.size() == 2) {
+					const T ratio = -g[1] * inverse;
+					for (int i = 1; i < deg; ++i) r[i] += ratio * r[i - 1];
+				}
+				return r;
+			}
+		}
 #if CP_GCC_LINUX64
 		if constexpr (std::is_same_v<T, mint>) {
 			if (deg >= 129 && deg <= (1 << 23) && g.size() >= 64 && NTT::vectorized()) {
@@ -470,8 +483,18 @@ struct [[nodiscard, gnu::warn_unused]] FormalPowerSeries : std::vector<T>, priva
 				}
 			}
 			if (k <= 4) {
-				F square = multiply(*this, *this).pre(n);
-				return k == 2 ? square : multiply(square, k == 3 ? *this : square).pre(n);
+				// After factoring out x^shift, only len coefficients can contribute.
+				F tail;
+				if (first) tail.assign(begin() + first, begin() + first + len);
+				const F &base_series = first ? tail : *this;
+				F result = multiply(base_series, base_series);
+				result.resize(len);
+				if (k != 2) {
+					result = multiply(result, k == 3 ? base_series : result);
+					result.resize(len);
+				}
+				if (shift) result.insert(result.begin(), shift, T(0));
+				return result;
 			}
 
 #if CP_GCC_LINUX64
