@@ -25,7 +25,7 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           g++ --version
           lscpu
-          for pr in 57 58; do
+          for pr in 57; do
             merge=fbebfc9c7aedcaf24ac53b7018190a5c6773b0d5
             if [[ $pr == 58 ]]; then merge=b196a99a05bd38fa8b2b6a7eefebc67ed57799e8; fi
             for version in old new; do
@@ -34,7 +34,8 @@ jobs:
               d=/tmp/$pr-$version
               mkdir "$d"
               git archive "$rev" data_structure convolution components | tar -x -C "$d"
-              cp benchmarks/recheck.cpp "$d/main.cpp"
+              sed 's/int id=std::atoi(argv\[1\]);/constexpr int id=2;/' benchmarks/recheck.cpp > "$d/main.cpp"
+              grep -q 'constexpr int id=2' "$d/main.cpp"
               (cd "$d" && g++ -O2 -std=c++23 -DEVAL -DONLINE_JUDGE -march=native -o y main.cpp -I /opt/ac-library)
               (cd "$d" && g++ -DATCODER -DNOMINMAX -DONLINE_JUDGE -DOR_PROTO_DLL= -DPROTOBUF_USE_DLLS -DUSE_BOP -DUSE_CBC -DUSE_CLP -DUSE_GLOP -DUSE_LP_PARSER -DUSE_MATH_OPT -DUSE_PDLP -DUSE_SCIP -I/opt/atcoder/include -I/opt/atcoder/include/torch/csrc/api/include -O2 -Wall -Wextra -fconstexpr-depth=1024 -fconstexpr-loop-limit=524288 -fconstexpr-ops-limit=2097152 -fmodules -ftrivial-auto-var-init=zero -march=native -pthread -std=gnu++23 -fopenmp -Wl,--as-needed main.cpp -o a)
             done
@@ -42,14 +43,20 @@ jobs:
           python3 - <<'PY'
           import os,statistics,subprocess
           for profile in 'ya':
+              import hashlib
               groups={'s':[],'r':[]}
-              for case in range(13):
+              hashes=[]
+              for ver in ['old','new']:
+                  subprocess.run(['objcopy','--dump-section','.text=/tmp/code.bin',f'/tmp/57-{ver}/{profile}'],check=True)
+                  hashes.append(hashlib.sha256(open('/tmp/code.bin','rb').read()).hexdigest())
+              groups['r'].append(f'machine-code-identical={hashes[0]==hashes[1]}')
+              for case in [2]:
                   pr=57 if case<3 else 58
                   before=[];after=[]
-                  for trial in range(9):
+                  for trial in range(15):
                       vals={}
-                      for ver in (('old','new') if trial%2==0 else ('new','old')):
-                          vals[ver]=subprocess.check_output([f'/tmp/{pr}-{ver}/{profile}',str(case),str(20261209+trial%3)], text=True).split()
+                      for ver in (('old','new') if trial%2==1 else ('new','old')):
+                          vals[ver]=subprocess.check_output([f'/tmp/{pr}-{ver}/{profile}',str(case),str(5731+trial%5)], text=True).split()
                       assert vals['old'][1]==vals['new'][1]
                       before.append(int(vals['old'][0]));after.append(int(vals['new'][0]))
                   pct=round(statistics.median(100*(y/x-1) for x,y in zip(before,after)),1)
