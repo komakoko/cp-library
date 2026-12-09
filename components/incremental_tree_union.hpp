@@ -13,9 +13,9 @@ class IncrementalTreeUnion {
 	using Word = unsigned;
 	static constexpr int width = std::numeric_limits<Word>::digits;
 	struct Block {
-		int above;
+		int above, size = 0;
 		Word marked = 0;
-		std::vector<int> vertices;
+		std::array<int, width> vertices{};
 	};
 	struct Node {
 		int parent = 0, block = -1;
@@ -29,16 +29,17 @@ class IncrementalTreeUnion {
 	void append(int id, int v, bool marked) {
 		auto &block = blocks[id];
 		auto &node = nodes[v];
-		node.bit = Word(1) << block.vertices.size();
+		node.bit = Word(1) << block.size;
 		node.path = node.bit;
 		if (v && node.parent != block.above) node.path |= nodes[node.parent].path;
 		node.block = id;
 		if (marked) block.marked |= node.bit;
-		block.vertices.push_back(v);
+		block.vertices[block.size++] = v;
 	}
 	void split(int id) {
-		Block old = std::move(blocks[id]);
-		blocks[id] = {old.above, 0, {}};
+		Block old = blocks[id];
+		blocks[id].size = 0;
+		blocks[id].marked = 0;
 		std::array<Word, width + 1> pending{};
 		auto emit = [&](int dest, Word bits) {
 			while (bits) {
@@ -53,7 +54,7 @@ class IncrementalTreeUnion {
 			pending[j] |= pending[i] | (Word(1) << i);
 			if (std::popcount(pending[j]) >= capacity / 4) {
 				int dest = static_cast<int>(blocks.size());
-				blocks.push_back({j == capacity ? old.above : p, 0, {}});
+				blocks.emplace_back(j == capacity ? old.above : p);
 				emit(dest, pending[j]);
 				pending[j] = 0;
 			}
@@ -73,8 +74,15 @@ class IncrementalTreeUnion {
 public:
 	explicit IncrementalTreeUnion(int n) : nodes(static_cast<std::size_t>(n) + 1),
 		capacity(std::max(8, static_cast<int>(std::bit_width(static_cast<Word>(n))))) {
-		for (int v = 0; v <= n; ++v) nodes[v].group = nodes[v].last = nodes[v].top = v;
-		blocks.push_back({-1, 0, {}});
+		reset();
+	}
+	void reset() {
+		for (std::size_t v = 0; v < nodes.size(); ++v) {
+			int index = static_cast<int>(v);
+			nodes[v] = {.group = index, .last = index, .top = index};
+		}
+		blocks.clear();
+		blocks.emplace_back(-1);
 		append(0, 0, true);
 	}
 	void grow(int p, int v) {
@@ -82,7 +90,7 @@ public:
 		nodes[v].parent = p;
 		int id = nodes[p].block;
 		append(id, v, true);
-		if (static_cast<int>(blocks[id].vertices.size()) == capacity) split(id);
+		if (blocks[id].size == capacity) split(id);
 	}
 	void link(int v) { blocks[nodes[v].block].marked &= ~nodes[v].bit; }
 	int find(int v) {

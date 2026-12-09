@@ -17,29 +17,43 @@ class GeneralMatching {
 	std::vector<Edge> input;
 
 	struct Search {
-		int n;
+		int n, active = 0;
 		std::vector<int> start, to, mate, label, base, seen, queue;
 		std::vector<std::int64_t> potential;
 		std::vector<Edge> bridge, contractions;
 		std::vector<int> bucket, next, source, member, sibling;
 		int clock = 0, stamp = 0;
 
-		Search(int count, const std::vector<Edge> &edges, const std::vector<int> &id,
-			const std::vector<int> &vertex, const std::vector<int> &initial)
-			: n(count), start(static_cast<std::size_t>(n) + 2), to(edges.size() * 2),
-			mate(n + 1) {
-			for (auto [u, v] : edges) ++start[id[u] + 1], ++start[id[v] + 1];
-			std::partial_sum(start.begin(), start.end(), start.begin());
-			auto cursor = start;
-			for (auto [u, v] : edges) {
-				int a = id[u], b = id[v];
-				to[cursor[a]++] = b;
-				to[cursor[b]++] = a;
-			}
+		template <class Index>
+		Search(int count, const std::vector<Edge> &edges, Index index, int cardinality)
+			: n(count), start(static_cast<std::size_t>(n) + 2) {
+			for (auto [u, v] : edges) ++start[index(u)], ++start[index(v)];
 			for (int v = 1; v <= n; ++v) {
-				int w = initial[vertex[v - 1]];
-				if (w >= 0) mate[v] = id[w];
+				active += start[v] != 0;
+				start[v] += start[v - 1];
 			}
+			if (cardinality == active / 2) return;
+			start[n + 1] = start[n];
+			to.resize(start[n]);
+			for (auto it = edges.rbegin(); it != edges.rend(); ++it) {
+				auto [u, v] = *it;
+				int a = index(u), b = index(v);
+				to[--start[a]] = b;
+				to[--start[b]] = a;
+			}
+			mate.resize(n + 1);
+		}
+		Search(const Search &graph, const std::vector<int> &vertices, const std::vector<int> &index)
+			: n(static_cast<int>(vertices.size())), active(n),
+			start(static_cast<std::size_t>(n) + 2), mate(n + 1) {
+			for (int v = 1; v <= n; ++v) {
+				int u = vertices[v - 1];
+				start[v + 1] = start[v] + (graph.start[u + 1] - graph.start[u]);
+				mate[v] = index[graph.mate[u]];
+			}
+			to.reserve(start[n + 1]);
+			for (int u : vertices)
+				for (int e = graph.start[u]; e < graph.start[u + 1]; ++e) to.push_back(index[graph.to[e]]);
 		}
 		void contract(matching_detail::IncrementalTreeUnion &tree, int x, int y) {
 			int a = tree.find(x), b = tree.find(y);
@@ -65,8 +79,7 @@ class GeneralMatching {
 				w = above;
 			}
 		}
-		bool distances() {
-			matching_detail::IncrementalTreeUnion tree(n);
+		bool distances(matching_detail::IncrementalTreeUnion &tree) {
 			std::fill(label.begin(), label.end(), 0);
 			std::fill(seen.begin(), seen.end(), 0);
 			std::fill(potential.begin(), potential.end(), 1);
@@ -138,8 +151,7 @@ class GeneralMatching {
 			}
 			return true;
 		}
-		int augment() {
-			matching_detail::IncrementalTreeUnion tree(n);
+		int augment(matching_detail::IncrementalTreeUnion &tree) {
 			auto find = [&](int v) { return tree.find(base[v]); };
 			std::fill(label.begin(), label.end(), 0);
 			std::fill(member.begin(), member.end(), 0);
@@ -257,8 +269,88 @@ class GeneralMatching {
 			start[n + 1] = end;
 			return pairs;
 		}
+		int augment_length_three(int count, int bound) {
+			auto cursor = start;
+			std::vector<int> skipped_root(n + 1);
+			for (int u = 1; u <= n && count < bound; ++u) if (!mate[u]) {
+				for (int e = start[u]; e < start[u + 1]; ++e) {
+					int v = to[e], w = mate[v];
+					int x = skipped_root[w];
+					if (x == u || mate[x]) x = 0;
+					int &pos = cursor[w];
+					while (!x && pos < start[w + 1]) {
+						int candidate = to[pos++];
+						if (candidate == u) skipped_root[w] = u;
+						else if (!mate[candidate]) x = candidate;
+					}
+					if (x) {
+						mate[u] = v;
+						mate[v] = u;
+						mate[w] = x;
+						mate[x] = w;
+						++count;
+						break;
+					}
+				}
+			}
+			return count;
+		}
+		int solve_components(int count, int bound) {
+			std::vector<int> index(n + 1), vertices;
+			for (int root = 1; root <= n && count < bound; ++root) {
+				if (mate[root] || index[root] || start[root] == start[root + 1]) continue;
+				vertices.clear();
+				vertices.push_back(root);
+				index[root] = 1;
+				int free = 0;
+				for (std::size_t head = 0; head < vertices.size(); ++head) {
+					int u = vertices[head];
+					free += !mate[u];
+					for (int e = start[u]; e < start[u + 1]; ++e) {
+						int v = to[e];
+						if (index[v]) continue;
+						vertices.push_back(v);
+						index[v] = static_cast<int>(vertices.size());
+					}
+				}
+				int size = static_cast<int>(vertices.size());
+				if (size == active) return -1;
+				if (free < 2) continue;
+				Search part(*this, vertices, index);
+				int initial = (size - free) / 2;
+				count += part.solve_phases(initial, size / 2, false) - initial;
+				for (int v = 1; v <= size; ++v)
+					mate[vertices[v - 1]] = part.mate[v] ? vertices[part.mate[v] - 1] : 0;
+			}
+			return count;
+		}
+		int solve_phases(int count, int bound, bool split) {
+			label.resize(n + 1);
+			base.resize(n + 1);
+			seen.resize(n + 1);
+			potential.resize(n + 1);
+			bridge.resize(n + 1);
+			member.resize(n + 1);
+			sibling.resize(n + 1);
+			bucket.resize(n / 2 + 1);
+			next.resize(start[n + 1]);
+			source.resize(start[n + 1]);
+			matching_detail::IncrementalTreeUnion tree(n);
+			int phases = 0;
+			while (distances(tree)) {
+				tree.reset();
+				count += augment(tree);
+				if (count == bound) break;
+				if (split && ++phases == 2 && bound - count >= 8) {
+					int result = solve_components(count, bound);
+					if (result >= 0) return result;
+				}
+				tree.reset();
+			}
+			return count;
+		}
 		int solve(int count) {
-			int forced = peel(), active = n;
+			int forced = peel();
 			if (forced) {
 				count = forced;
 				active = 0;
@@ -276,18 +368,9 @@ class GeneralMatching {
 			}
 			int bound = forced + active / 2;
 			if (count == bound) return count;
-			label.resize(n + 1);
-			base.resize(n + 1);
-			seen.resize(n + 1);
-			potential.resize(n + 1);
-			bridge.resize(n + 1);
-			member.resize(n + 1);
-			sibling.resize(n + 1);
-			bucket.resize(n / 2 + 1);
-			next.resize(start[n + 1]);
-			source.resize(start[n + 1]);
-			while (count < bound && distances()) count += augment();
-			return count;
+			count = augment_length_three(count, bound);
+			if (count == bound) return count;
+			return solve_phases(count, bound, true);
 		}
 	};
 public:
@@ -308,15 +391,28 @@ public:
 	}
 	int build() {
 		if (solved || cardinality == n / 2) return cardinality;
-		std::vector<int> id(n), vertex;
-		for (auto [u, v] : input) for (int x : {u, v}) if (!id[x]) {
-			vertex.push_back(x);
-			id[x] = static_cast<int>(vertex.size());
-		}
-		if (cardinality < static_cast<int>(vertex.size()) / 2) {
-			Search search(static_cast<int>(vertex.size()), input, id, vertex, mate);
+		auto run = [&](int count, auto index, auto vertex) {
+			Search search(count, input, index, cardinality);
+			if (cardinality == search.active / 2) return;
+			for (int v = 1; v <= count; ++v) {
+				int w = mate[vertex(v)];
+				if (w >= 0) search.mate[v] = index(w);
+			}
 			cardinality = search.solve(cardinality);
-			for (int x : vertex) mate[x] = search.mate[id[x]] ? vertex[search.mate[id[x]] - 1] : -1;
+			for (int v = 1; v <= count; ++v) {
+				int w = search.mate[v];
+				mate[vertex(v)] = w ? vertex(w) : -1;
+			}
+		};
+		if (input.size() >= static_cast<std::size_t>(n) / 2) {
+			run(n, [](int v) { return v + 1; }, [](int v) { return v - 1; });
+		} else {
+			std::vector<int> id(n), vertex;
+			for (auto [u, v] : input) for (int x : {u, v}) if (!id[x]) {
+				vertex.push_back(x);
+				id[x] = static_cast<int>(vertex.size());
+			}
+			run(static_cast<int>(vertex.size()), [&](int v) { return id[v]; }, [&](int v) { return vertex[v - 1]; });
 		}
 		solved = true;
 		return cardinality;
