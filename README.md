@@ -690,6 +690,7 @@
 | `components/fast_io_output.hpp` | 非負整数の一括出力 | [使い方](docs/fast_io_output.md) |
 | `components/fast_io_output_values.hpp` | 非負整数列の一括出力 | [使い方](docs/fast_io_output_values.md) |
 | `components/default_init_allocator.hpp` | Default Init Allocator | [使い方](docs/default_init_allocator.md) |
+| `components/inversion_merge.hpp` | 転倒数計算用の安定マージソート | [使い方](docs/inversion_merge.md) |
 | `components/radix_sort.hpp` | 64 bit キーの安定基数ソート | [使い方](docs/radix_sort.md) |
 | `components/splitmix64.hpp` | SplitMix64 | [使い方](docs/splitmix64.md) |
 | `components/aligned_allocator.hpp` | アライメントを指定するアロケータ | [使い方](docs/aligned_allocator.md) |

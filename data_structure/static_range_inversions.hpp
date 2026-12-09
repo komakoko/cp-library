@@ -42,10 +42,10 @@ std::vector<std::int64_t> static_range_inversion_counts(const Range &values,
 	}
 	using T = std::ranges::range_value_t<const Range>;
 	std::vector<int> ordered(n), rank(n);
-	std::iota(ordered.begin(), ordered.end(), 0);
 	if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool> && sizeof(T) <= 8 &&
 		(std::is_same_v<Compare, std::less<>> || std::is_same_v<Compare, std::greater<>>)) {
 		using U = std::make_unsigned_t<T>;
+		std::iota(ordered.begin(), ordered.end(), 0);
 		stable_radix_sort(ordered, [&](int i) {
 			U key = U(first[i]);
 			if constexpr (std::is_signed_v<T>) key ^= U(1) << (std::numeric_limits<U>::digits - 1);
@@ -53,10 +53,36 @@ std::vector<std::int64_t> static_range_inversion_counts(const Range &values,
 			return key;
 		});
 	} else {
-		std::sort(ordered.begin(), ordered.end(), [&](int a, int b) {
-			if (compare(first[a], first[b])) return true;
-			return !compare(first[b], first[a]) && a < b;
+		auto less = [&](int i, int j) { return bool(compare(first[i], first[j])); };
+		auto &equal_before = rank;
+		auto [prefix, reversed] = inversion_detail::scan_monotone(n, less, [&](std::size_t i, std::size_t previous) {
+			equal_before[i] = static_cast<int>(previous);
 		});
+		if (prefix == std::size_t(n)) return answer;
+		if (reversed) {
+			auto &group_end = ordered;
+			for (int i = n, end = n; i-- > 0;) {
+				group_end[i] = end;
+				if (!equal_before[i]) end = i;
+			}
+			std::vector<std::int64_t> equal_pairs(std::size_t(n) + 1);
+			for (int i = 0; i < n; ++i) equal_pairs[i + 1] = equal_pairs[i] + equal_before[i];
+			for (int i = 0; i < q; ++i) {
+				auto [l, r] = ranges[i];
+				if (r - l < 2) continue;
+				const auto crossing = std::int64_t(equal_before[l]) * (std::min(r, group_end[l]) - l);
+				answer[i] = std::int64_t(r - l) * (r - l - 1) / 2 - (equal_pairs[r] - equal_pairs[l] - crossing);
+			}
+			return answer;
+		}
+		std::iota(ordered.begin(), ordered.end(), 0);
+		if constexpr (std::is_trivially_copyable_v<T>) {
+			inversion_detail::merge_sort<false, false>(ordered, rank, prefix, less);
+		} else {
+			std::sort(ordered.begin(), ordered.end(), [&](int i, int j) {
+				return i < j ? !less(j, i) : less(i, j);
+			});
+		}
 	}
 	for (int i = 0; i < n; ++i) rank[ordered[i]] = i;
 	auto queries = mo_order(ranges);

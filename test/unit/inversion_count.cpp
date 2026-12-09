@@ -140,6 +140,14 @@ int main() {
 	check(grouped, [](const Key &a, const Key &b) { return a.value / 7 < b.value / 7; });
 	check(grouped, [](const Key &a, const Key &b) { return a.value / 7 > b.value / 7; });
 	check(waves, [](const Key &a, const Key &b) { return a.value < b.value; });
+	int comparisons = 0;
+	auto counted_less = [&](const Key &a, const Key &b) { ++comparisons; return a.value < b.value; };
+	assert(inversion_count(grouped, counted_less) == 257 * 256 / 2);
+	assert(comparisons == 256);
+	std::reverse(grouped.begin(), grouped.end());
+	comparisons = 0;
+	assert(inversion_count(grouped, counted_less) == 0);
+	assert(comparisons == 256);
 	std::vector<int> big(1000000);
 	std::iota(big.begin(), big.end(), 0);
 	const std::int64_t maximum = std::int64_t(big.size()) * (big.size() - 1) / 2;
