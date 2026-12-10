@@ -189,10 +189,25 @@ public:
 	}
 	void write(char c) { *reserve(1) = c; ++length; }
 	void write(__uint128_t value) {
-		char digits[40];
-		char *end = digits + sizeof(digits), *begin = end;
-		do { *--begin = char('0' + value % 10); value /= 10; } while (value);
-		write(std::string_view(begin, end - begin));
+		if (value <= UINT64_MAX) return write(std::uint64_t(value));
+		constexpr std::uint64_t base = 10000000000000000ULL;
+		std::uint64_t parts[2];
+		int count = 0;
+		do {
+			parts[count++] = std::uint64_t(value % base);
+			value /= base;
+		} while (value > UINT64_MAX);
+		char *out = reserve(39);
+		char *p = std::to_chars(out, out + 20, std::uint64_t(value)).ptr;
+		while (count) {
+			std::uint64_t part = parts[--count];
+			for (int j = 12; j >= 0; j -= 4) {
+				std::memcpy(p + j, quads[part % 10000].data(), 4);
+				part /= 10000;
+			}
+			p += 16;
+		}
+		length += p - out;
 	}
 	void write(__int128_t value) {
 		__uint128_t magnitude = __uint128_t(value);
