@@ -190,24 +190,8 @@ public:
 	void write(char c) { *reserve(1) = c; ++length; }
 	void write(__uint128_t value) {
 		if (value <= UINT64_MAX) return write(std::uint64_t(value));
-		constexpr std::uint64_t base = 10000000000000000ULL;
-		std::uint64_t parts[2];
-		int count = 0;
-		do {
-			parts[count++] = std::uint64_t(value % base);
-			value /= base;
-		} while (value > UINT64_MAX);
-		char *out = reserve(39);
-		char *p = std::to_chars(out, out + 20, std::uint64_t(value)).ptr;
-		while (count) {
-			std::uint64_t part = parts[--count];
-			for (int j = 12; j >= 0; j -= 4) {
-				std::memcpy(p + j, quads[part % 10000].data(), 4);
-				part /= 10000;
-			}
-			p += 16;
-		}
-		length += p - out;
+		write(value / 10000);
+		write(std::string_view(quads[value % 10000].data(), 4));
 	}
 	void write(__int128_t value) {
 		__uint128_t magnitude = __uint128_t(value);
