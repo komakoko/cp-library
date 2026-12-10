@@ -1,16 +1,20 @@
 #ifndef WEIGHTED_LIS_HPP
 #define WEIGHTED_LIS_HPP
 
+#include "../components/radix_sort.hpp"
 #include <algorithm>
 #include <cassert>
+#include <concepts>
 #include <cstddef>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <numeric>
 #pragma push_macro("all")
 #undef all
 #include <ranges>
 #pragma pop_macro("all")
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -26,6 +30,23 @@ struct Result {
 	std::vector<int> parent;
 };
 
+template <class Iterator, class Compare>
+void sort_indices(std::vector<int> &order, Iterator first, Compare &compare) {
+	using Key = std::iter_value_t<Iterator>;
+	if constexpr (std::integral<Key> && !std::same_as<Key, bool> && sizeof(Key) <= 8 &&
+		std::same_as<std::remove_cvref_t<std::iter_reference_t<Iterator>>, Key> &&
+		(std::same_as<Compare, std::less<>> || std::same_as<Compare, std::greater<>>)) {
+		if (order.size() >= 4096) {
+			if (first[order.size() - 1] < first[0]) std::reverse(order.begin(), order.end());
+			constexpr int bits = sizeof(Key) <= 2 ? 8 : 11;
+			radix_sort_detail::sort_by_key<bits>(order, [&](int i) -> Key { return first[i]; });
+			if constexpr (std::same_as<Compare, std::greater<>>) std::reverse(order.begin(), order.end());
+			return;
+		}
+	}
+	std::sort(order.begin(), order.end(), [&](int i, int j) { return bool(compare(first[i], first[j])); });
+}
+
 template <bool Strict, bool Values, bool Parents, Sequence Range, Sequence Weights, class Compare>
 auto scan(const Range &a, const Weights &weights, Compare compare) {
 	assert(std::ranges::size(a) == std::ranges::size(weights));
@@ -40,7 +61,7 @@ auto scan(const Range &a, const Weights &weights, Compare compare) {
 	auto weight = std::ranges::begin(weights);
 	std::vector<int> order(n), ranks(n);
 	std::iota(order.begin(), order.end(), 0);
-	std::sort(order.begin(), order.end(), [&](int i, int j) { return bool(compare(first[i], first[j])); });
+	sort_indices(order, first, compare);
 	int count = 0;
 	for (int i = 0; i < n; ++i) {
 		if (i && compare(first[order[i - 1]], first[order[i]])) ++count;
