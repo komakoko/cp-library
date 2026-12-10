@@ -172,6 +172,14 @@ int main() {
 		catch (const std::invalid_argument &) { caught = true; }
 		assert(caught);
 	}
+	for (int pos = 1; pos < 19; ++pos) for (int byte = 0; byte < 256; ++byte) {
+		std::string text = "1234567890123456789";
+		text[pos] = static_cast<char>(byte);
+		bool caught = false;
+		try { [[maybe_unused]] BigInt value(text); }
+		catch (const std::invalid_argument &) { caught = true; }
+		assert(caught == (byte < '0' || byte > '9'));
+	}
 	for (std::int64_t value : {std::numeric_limits<std::int64_t>::min(), std::int64_t(-1000000001), std::int64_t(-1), std::int64_t(0), std::int64_t(1), std::numeric_limits<std::int64_t>::max()})
 		equal(BigInt(value), Oracle(value));
 	for (std::uint64_t value : {std::uint64_t(0), std::uint64_t(1000000000), std::numeric_limits<std::uint64_t>::max()})
@@ -211,6 +219,16 @@ int main() {
 			if (operation == 4) static_cast<void>(divmod(value, BigInt(0)));
 		} catch (const std::domain_error &) { caught = true; }
 		assert(caught && value == original);
+	}
+	for (int sign : {-1, 1}) {
+		const Oracle boundary = parse_decimal("1" + std::string(90, '0'));
+		BigInt value(Oracle(sign * boundary).str());
+		if (sign > 0) --value;
+		else ++value;
+		equal(value, sign * (boundary - 1));
+		if (sign > 0) ++value;
+		else --value;
+		equal(value, sign * boundary);
 	}
 	{
 		BigInt original("-123456789012345678901234567890"), copy(original);
@@ -266,6 +284,14 @@ int main() {
 		Oracle quotient = parse_decimal(std::string(9 * 131, '9'));
 		check(divisor * quotient, divisor);
 		check(-divisor * quotient - divisor + 1, divisor);
+	}
+	{
+		Oracle divisor = parse_decimal(std::string(9 * 261, '9'));
+		Oracle quotient = parse_decimal("1" + std::string(9 * 66, '0'));
+		const auto a = BigInt(Oracle(divisor * quotient - 1).str()), b = BigInt(divisor.str());
+		auto [q, r] = divmod(a, b);
+		equal(q, quotient - 1);
+		equal(r, divisor - 1);
 	}
 	for (int length : {4096, 10000}) {
 		Oracle a = parse_decimal(digits(random, length));

@@ -3,10 +3,13 @@
 
 #include "../components/bigint_magnitude.hpp"
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <charconv>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <ios>
 #include <istream>
 #include <limits>
@@ -23,6 +26,11 @@ class [[gnu::warn_unused]] BigInt {
 	static constexpr Word base = bigint_detail::base;
 	Magnitude digits_;
 	int sign_ = 0;
+	static constexpr auto pairs = [] {
+		std::array<std::array<char, 2>, 100> result{};
+		for (int i = 0; i < 100; ++i) result[i] = {char('0' + i / 10), char('0' + i % 10)};
+		return result;
+	}();
 
 	BigInt(Magnitude digits, int sign) : digits_(std::move(digits)), sign_(digits_.empty() ? 0 : sign) {}
 	void add_magnitude(const Magnitude &other) { bigint_detail::add(digits_, other); }
@@ -47,6 +55,16 @@ class [[gnu::warn_unused]] BigInt {
 				result.sign_ = sign;
 				*this = std::move(result);
 			}
+		}
+		return *this;
+	}
+	BigInt &step(int direction) {
+		if (sign_ == -direction) {
+			bigint_detail::decrement(digits_);
+			if (digits_.empty()) sign_ = 0;
+		} else {
+			bigint_detail::increment(digits_);
+			sign_ = direction;
 		}
 		return *this;
 	}
@@ -86,8 +104,22 @@ public:
 		digits_.reserve((text.size() - first - 1) / 9 + 1);
 		for (std::size_t end = text.size(); end > first;) {
 			std::size_t begin = end - first > 9 ? end - 9 : first;
+			std::size_t i = begin;
 			Word value = 0;
-			for (std::size_t i = begin; i < end; ++i) {
+			if constexpr (std::endian::native == std::endian::little && '0' == 48) {
+				if (end - begin >= 8) {
+					std::uint64_t bytes;
+					std::memcpy(&bytes, text.data() + begin, 8);
+					if (((bytes + 0x4646464646464646ULL) | (bytes - 0x3030303030303030ULL)) & 0x8080808080808080ULL)
+						throw std::invalid_argument("BigInt decimal string");
+					bytes &= 0x0f0f0f0f0f0f0f0fULL;
+					bytes = (bytes * 10 + (bytes >> 8)) & 0x00ff00ff00ff00ffULL;
+					bytes = (bytes * 100 + (bytes >> 16)) & 0x0000ffff0000ffffULL;
+					value = Word(bytes * 10000 + (bytes >> 32));
+					i += 8;
+				}
+			}
+			for (; i < end; ++i) {
 				unsigned digit = unsigned(text[i] - '0');
 				if (digit > 9) throw std::invalid_argument("BigInt decimal string");
 				value = value * 10 + digit;
@@ -106,10 +138,15 @@ public:
 		std::string result((sign_ < 0) + length + 9 * (digits_.size() - 1), '0');
 		if (sign_ < 0) result[0] = '-';
 		std::copy_n(top, length, result.begin() + (sign_ < 0));
-		std::size_t end = result.size();
+		char *end = result.data() + result.size();
 		for (std::size_t i = 0; i + 1 < digits_.size(); ++i) {
 			Word value = digits_[i];
-			for (int j = 0; j < 9; ++j) result[--end] = char('0' + value % 10), value /= 10;
+			end -= 9;
+			for (int j = 7; j > 0; j -= 2) {
+				std::memcpy(end + j, pairs[value % 100].data(), 2);
+				value /= 100;
+			}
+			end[0] = char('0' + value);
 		}
 		return result;
 	}
@@ -124,8 +161,8 @@ public:
 	BigInt &operator*=(const BigInt &other) { return *this = *this * other; }
 	BigInt &operator/=(const BigInt &other) { return *this = divmod(*this, other).first; }
 	BigInt &operator%=(const BigInt &other) { return *this = divmod(*this, other).second; }
-	BigInt &operator++() { return *this += 1; }
-	BigInt &operator--() { return *this -= 1; }
+	BigInt &operator++() { return step(1); }
+	BigInt &operator--() { return step(-1); }
 	BigInt operator++(int) { BigInt old(*this); ++*this; return old; }
 	BigInt operator--(int) { BigInt old(*this); --*this; return old; }
 	[[nodiscard]] friend BigInt operator+(BigInt a, const BigInt &b) { a += b; return a; }

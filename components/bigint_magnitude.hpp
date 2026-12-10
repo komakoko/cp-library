@@ -145,43 +145,66 @@ inline void increment(Magnitude &a) {
 	else ++a[i];
 }
 
+inline void decrement(Magnitude &a) {
+	assert(!a.empty());
+	std::size_t i = 0;
+	while (!a[i]) a[i++] = base - 1;
+	--a[i];
+	if (!a.back()) a.pop_back();
+}
+
+template<class Accumulator>
+Magnitude multiply_schoolbook(const Magnitude &a, const Magnitude &b) {
+	std::vector<Accumulator> coefficients(a.size() + b.size() - 1);
+	if (&a == &b) {
+		for (std::size_t i = 0; i < a.size(); ++i) {
+			coefficients[2 * i] += std::uint64_t(a[i]) * a[i];
+			for (std::size_t j = 0; j < i; ++j) coefficients[i + j] += (std::uint64_t(a[i]) * a[j]) * 2;
+		}
+	} else {
+		const auto &shorter = a.size() < b.size() ? a : b;
+		const auto &longer = a.size() < b.size() ? b : a;
+		for (std::size_t i = 0; i < shorter.size(); ++i)
+			for (std::size_t j = 0; j < longer.size(); ++j) coefficients[i + j] += std::uint64_t(shorter[i]) * longer[j];
+	}
+	Magnitude result(coefficients.size() + 1);
+	Accumulator carry = 0;
+	for (std::size_t i = 0; i < coefficients.size(); ++i) {
+		carry += coefficients[i];
+		result[i] = Word(carry % base);
+		carry /= base;
+	}
+	result.back() = Word(carry);
+	trim(result);
+	return result;
+}
+
 inline Magnitude multiply(const Magnitude &a, const Magnitude &b) {
 	if (a.empty() || b.empty()) return {};
 	if (a.size() == 1) return multiply_word(b, a[0]);
 	if (b.size() == 1) return multiply_word(a, b[0]);
-	if (std::min(a.size(), b.size()) <= 128) {
-		std::vector<__uint128_t> coefficients(a.size() + b.size() - 1);
-		if (&a == &b) {
-			for (std::size_t i = 0; i < a.size(); ++i) {
-				coefficients[2 * i] += std::uint64_t(a[i]) * a[i];
-				for (std::size_t j = 0; j < i; ++j) coefficients[i + j] += (std::uint64_t(a[i]) * a[j]) * 2;
-			}
-		} else {
-			for (std::size_t i = 0; i < a.size(); ++i)
-				for (std::size_t j = 0; j < b.size(); ++j) coefficients[i + j] += std::uint64_t(a[i]) * b[j];
-		}
-		Magnitude result(coefficients.size());
-		__uint128_t carry = 0;
-		for (std::size_t i = 0; i < coefficients.size(); ++i) {
-			carry += coefficients[i];
-			result[i] = Word(carry % base);
-			carry /= base;
-		}
-		while (carry) { result.push_back(Word(carry % base)); carry /= base; }
-		trim(result);
-		return result;
+	if (std::min(a.size(), b.size()) <= 16) {
+		static_assert(__uint128_t(16) * base * base < UINT64_MAX);
+		return multiply_schoolbook<std::uint64_t>(a, b);
 	}
+	if (std::min(a.size(), b.size()) <= 128) return multiply_schoolbook<__uint128_t>(a, b);
 	constexpr std::size_t limit = std::size_t(1) << 24;
 	if (a.size() > limit || b.size() > limit - a.size() + 1) throw std::length_error("BigInt multiplication length");
-	auto [x, y, z] = convolution_mod_detail::multiply_three<convolution_mod_detail::FullBackend>(a, b);
-	Magnitude result(x.size());
-	__uint128_t carry = 0;
+	constexpr Word p = 167772161, q = 469762049, r = 754974721;
+	constexpr std::uint64_t pq = std::uint64_t(p) * q;
+	constexpr __uint128_t modulus = __uint128_t(pq) * r;
+	static_assert(modulus > __uint128_t(limit / 2) * (base - 1) * (base - 1));
+	static_assert(pq + modulus / (base - 1) + std::uint64_t(r) * (pq % base) <= UINT64_MAX);
+	auto [x, y, z] = convolution_mod_detail::multiply_three<convolution_mod_detail::FullBackend, p, 3, q, 3, r, 11>(a, b);
+	Magnitude result(x.size() + 1);
+	std::uint64_t carry = 0;
 	for (std::size_t i = 0; i < x.size(); ++i) {
-		carry += convolution_mod_detail::restore(x[i], y[i], z[i]);
-		result[i] = Word(carry % base);
-		carry /= base;
+		auto [low, high] = convolution_mod_detail::reconstruct<p, q, r>(x[i], y[i], z[i]);
+		const auto digit = low + carry + std::uint64_t(high) * (pq % base);
+		result[i] = Word(digit % base);
+		carry = digit / base + std::uint64_t(high) * (pq / base);
 	}
-	while (carry) { result.push_back(Word(carry % base)); carry /= base; }
+	result.back() = Word(carry);
 	trim(result);
 	return result;
 }
@@ -267,6 +290,19 @@ inline std::pair<Magnitude, Magnitude> divide(const Magnitude &a, const Magnitud
 	if (b.empty()) throw std::domain_error("BigInt division by zero");
 	if (compare(a, b) < 0) return {{}, a};
 	if (b.size() <= 64 || a.size() - b.size() <= 64) return divide_schoolbook(a, b);
+	const std::size_t precision = a.size() - b.size() + 2;
+	if (precision <= b.size() / 2) {
+		const std::size_t skip = b.size() - precision;
+		auto quotient = divide(Magnitude(a.begin() + skip, a.end()), Magnitude(b.begin() + skip, b.end())).first;
+		auto product = multiply(quotient, b);
+		if (compare(product, a) > 0) {
+			decrement(quotient);
+			subtract(product, b);
+		}
+		auto remainder = a;
+		subtract(remainder, product);
+		return {std::move(quotient), std::move(remainder)};
+	}
 	Word normalization = base / (b.back() + 1);
 	Magnitude u = multiply_word(a, normalization), v = multiply_word(b, normalization);
 	Magnitude inverse = reciprocal(v), quotient(u.size() - v.size() + 1), remainder;
