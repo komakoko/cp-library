@@ -104,6 +104,18 @@ int main() {
 	std::array<Item, 5> items{Item{3, "a"}, Item{1, "b"}, Item{3, "c"}, Item{4, "d"}, Item{2, "e"}};
 	check<true>(items, fixed, [](const Item &x, const Item &y) { return x.key < y.key; });
 	check<false>(items, fixed, [](const Item &x, const Item &y) { return x.key < y.key; });
+	std::vector<std::int64_t> keys(4097);
+	std::vector<int> costs(keys.size());
+	for (std::size_t i = 0; i < keys.size(); ++i) {
+		keys[i] = std::int64_t(random() % 17) - 8;
+		costs[i] = int(random() % 21) - 10;
+	}
+	keys.front() = std::numeric_limits<std::int64_t>::max();
+	keys.back() = std::numeric_limits<std::int64_t>::min();
+	auto increasing = [](auto x, auto y) { return x < y; };
+	auto decreasing = [](auto x, auto y) { return x > y; };
+	assert(weighted_lis_values(keys, costs) == weighted_lis_values(keys, costs, increasing));
+	assert(weighted_lis<false>(keys, costs, std::greater<>{}) == weighted_lis<false>(keys, costs, decreasing));
 	std::vector<int> large(100003);
 	std::iota(large.begin(), large.end(), 0);
 	std::vector<long long> ones(large.size(), 1);
